@@ -1,5 +1,5 @@
-const SUPABASE_URL ='https://tqlnojsvfaznrdfqvdwj.supabase.co/rest/v1/'_PROJECT_URL_من_SUPABASE";
-const SUPABASE_ANON_KEY = 'sb_publishable_m2cYKyrFRaVfrCHUsFuXYw_bFaCy09z'_ANON_KEY_من_SUPABASE";
+const SUPABASE_URL = "https://tqlnojsvfaznrdfqvdwj.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_m2cYKyrFRaVfrCHUsFuXYw_bFaCy09z";
 const STORAGE_BUCKET = "tire-images";
 
 window.APP_CONFIG = {
