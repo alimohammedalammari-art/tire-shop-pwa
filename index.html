@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>متجر الإطارات</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#111827" />
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f3f4f6; color: #111827; }
+    header {
+      background: #111827; color: #fff; padding: 14px 18px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 20;
+    }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header a { color: #d1d5db; text-decoration: none; font-size: 0.9rem; }
+    .container { max-width: 1100px; margin: 18px auto; padding: 0 14px 90px; }
+    .toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    input, select, textarea, button {
+      padding: 10px 12px; border-radius: 8px; border: 1px solid #d1d5db; font-size: 0.95rem;
+    }
+    input, select, textarea { background: #fff; }
+    input[type="search"] { flex: 1; min-width: 200px; }
+    button { cursor: pointer; background: #111827; color: #fff; border: none; font-weight: 600; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary { background: #e5e7eb; color: #111827; }
+    button.whatsapp { background: #16a34a; color: #fff; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+    .card {
+      background: #fff; border-radius: 12px; overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08); display: flex; flex-direction: column;
+    }
+    .card img { width: 100%; height: 165px; object-fit: cover; background: #e5e7eb; }
+    .card-body { padding: 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .title { font-weight: 700; font-size: 1rem; }
+    .meta { color: #4b5563; font-size: 0.85rem; }
+    .price { font-weight: 700; color: #0f766e; font-size: 1.05rem; margin-top: auto; }
+    .cart-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #111827; color: #fff;
+      padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; z-index: 30;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+      display: none; justify-content: center; align-items: center; padding: 14px; z-index: 40;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 12px; width: 100%; max-width: 480px;
+      padding: 18px; max-height: 88vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+    }
+    .cart-item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 8px; gap: 8px; }
+    .msg { padding: 10px; border-radius: 8px; font-size: 0.9rem; }
+    .msg.ok { background: #dcfce7; color: #166534; }
+    .msg.err { background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>متجر الإطارات</h1>
+    <a href="./admin.html">لوحة التحكم</a>
+  </header>
+
+  <main class="container">
+    <div class="toolbar">
+      <input type="search" id="searchInput" placeholder="ابحث باسم الإطار أو المقاس..." />
+      <select id="stockFilter">
+        <option value="all">كل المنتجات</option>
+        <option value="available">المتوفر في المخزون فقط</option>
+      </select>
+    </div>
+
+    <div id="productsGrid" class="grid">جاري تحميل المنتجات...</div>
+  </main>
+
+  <div class="cart-bar">
+    <div id="cartSummary">السلة: 0 منتج | الإجمالي: 0 SAR</div>
+    <button type="button" id="openCartBtn">إتمام الطلب</button>
+  </div>
+
+  <div id="cartModal" class="modal-backdrop">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2 style="margin:0; font-size:1.1rem;">سلة المشتريات</h2>
+        <button type="button" class="secondary" id="closeCartBtn">إغلاق</button>
+      </div>
+      <div id="cartItems"></div>
+      <div id="cartTotalText" style="font-weight:700;"></div>
+
+      <form id="orderForm" style="display:flex; flex-direction:column; gap:10px;">
+        <input type="text" id="customerName" placeholder="اسم العميل" required />
+        <input type="tel" id="customerPhone" placeholder="رقم الجوال" required />
+        <textarea id="customerNotes" rows="2" placeholder="ملاحظات التوصيل أو التركيب (اختياري)"></textarea>
+        <button type="submit" id="submitOrderBtn">إرسال الطلب</button>
+        <button type="button" class="whatsapp" id="whatsappBtn">مشاركة ملخص الطلب عبر واتساب</button>
+      </form>
+      <div id="orderFeedback"></div>
+    </div>
+  </div>
+
+  <script src="./config.js"></script>
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    const cfg = window.APP_CONFIG || {};
+    const gridEl = document.getElementById("productsGrid");
+
+    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
+      gridEl.innerHTML = `<div class="msg err">تأكد من ضبط SUPABASE_URL و SUPABASE_ANON_KEY داخل ملف config.js.</div>`;
+    } else {
+      const supabase = createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+      const bucket = cfg.STORAGE_BUCKET || "tire-images";
+
+      let allProducts = [];
+      let cart = [];
+
+      const searchEl = document.getElementById("searchInput");
+      const stockFilterEl = document.getElementById("stockFilter");
+      const cartSummaryEl = document.getElementById("cartSummary");
+      const cartModalEl = document.getElementById("cartModal");
+      const cartItemsEl = document.getElementById("cartItems");
+      const cartTotalTextEl = document.getElementById("cartTotalText");
+      const feedbackEl = document.getElementById("orderFeedback");
+
+      function resolveImageUrl(product) {
+        const urls = Array.isArray(product.image_urls) ? product.image_urls : [];
+        if (!urls.length) return "https://placehold.co/400x260?text=Tire";
+        const first = urls[0];
+        if (first.startsWith("http")) return first;
+        const { data } = supabase.storage.from(bucket).getPublicUrl(first);
+        return data?.publicUrl || "https://placehold.co/400x260?text=Tire";
+      }
+
+      function renderProducts() {
+        const q = searchEl.value.trim().toLowerCase();
+        const onlyAvailable = stockFilterEl.value === "available";
+
+        const filtered = allProducts.filter((p) => {
+          const isActive = !p.status || p.status === "active";
+          const name = (p.name_ar || "").toLowerCase();
+          const matchesSearch = !q || name.includes(q);
+          const matchesStock = !onlyAvailable || Number(p.stock_qty ?? 0) > 0;
+          return isActive && matchesSearch && matchesStock;
+        });
+
+        if (!filtered.length) {
+          gridEl.innerHTML = "<p>لا توجد منتجات مطابقة حالياً.</p>";
+          return;
+        }
+
+        gridEl.innerHTML = filtered.map((p) => {
+          const qty = Number(p.stock_qty ?? 0);
+          const currency = p.currency || "SAR";
+          const imgUrl = resolveImageUrl(p);
+          return `
+            <article class="card">
+              <img src="${imgUrl}" alt="${p.name_ar || "إطار"}" loading="lazy" />
+              <div class="card-body">
+                <div class="title">${p.name_ar || "منتج بدون اسم"}</div>
+                <div class="meta">المتوفر: ${qty > 0 ? qty + " حبة" : "نفدت الكمية"}</div>
+                <div class="price">${Number(p.price || 0).toLocaleString()} ${currency}</div>
+                <button type="button" ${qty <= 0 ? "disabled" : ""} data-add="${p.id}">
+                  ${qty <= 0 ? "غير متوفر" : "أضف إلى السلة"}
+                </button>
+              </div>
+            </article>
+          `;
+        }).join("");
+
+        gridEl.querySelectorAll("[data-add]").forEach((btn) => {
+          btn.addEventListener("click", () => addToCart(btn.dataset.add));
+        });
+      }
+
+      function addToCart(productId) {
+        const prod = allProducts.find((p) => String(p.id) === String(productId));
+        if (!prod) return;
+        const maxQty = Number(prod.stock_qty ?? 0);
+        const existing = cart.find((i) => String(i.id) === String(productId));
+        const nextQty = (existing ? existing.qty : 0) + 1;
+        if (nextQty > maxQty) {
+          alert("الكمية المطلوبة تتجاوز المخزون المتاح.");
+          return;
+        }
+        if (existing) existing.qty = nextQty;
+        else cart.push({
+          id: prod.id,
+          name: prod.name_ar,
+          price: Number(prod.price || 0),
+          currency: prod.currency || "SAR",
+          qty: 1
+        });
+        updateCartUI();
+      }
+
+      function changeQty(productId, delta) {
+        const idx = cart.findIndex((i) => String(i.id) === String(productId));
+        if (idx === -1) return;
+        const prod = allProducts.find((p) => String(p.id) === String(productId));
+        const maxQty = Number(prod?.stock_qty ?? 999);
+        const updated = cart[idx].qty + delta;
+        if (updated <= 0) cart.splice(idx, 1);
+        else if (updated <= maxQty) cart[idx].qty = updated;
+        updateCartUI();
+        renderCartModal();
+      }
+
+      function getCartTotal() {
+        return cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      }
+
+      function updateCartUI() {
+        const count = cart.reduce((sum, item) => sum + item.qty, 0);
+        const total = getCartTotal();
+        const curr = cart[0]?.currency || "SAR";
+        cartSummaryEl.textContent = `السلة: ${count} منتج | الإجمالي: ${total.toLocaleString()} ${curr}`;
+      }
+
+      function renderCartModal() {
+        if (!cart.length) {
+          cartItemsEl.innerHTML = "<p>السلة فارغة.</p>";
+          cartTotalTextEl.textContent = "";
+          return;
+        }
+        const curr = cart[0]?.currency || "SAR";
+        cartItemsEl.innerHTML = cart.map((item) => `
+          <div class="cart-item">
+            <div>
+              <strong>${item.name}</strong>
+              <div class="meta">${item.price.toLocaleString()} ${curr} × ${item.qty}</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="secondary" data-dec="${item.id}">-</button>
+              <button type="button" class="secondary" data-inc="${item.id}">+</button>
+            </div>
+          </div>
+        `).join("");
+
+        cartTotalTextEl.textContent = `الإجمالي الكلي: ${getCartTotal().toLocaleString()} ${curr}`;
+
+        cartItemsEl.querySelectorAll("[data-inc]").forEach((b) => b.addEventListener("click", () => changeQty(b.dataset.inc, 1)));
+        cartItemsEl.querySelectorAll("[data-dec]").forEach((b) => b.addEventListener("click", () => changeQty(b.dataset.dec, -1)));
+      }
+
+      function buildOrderSummaryText() {
+        const name = document.getElementById("customerName").value.trim();
+        const phone = document.getElementById("customerPhone").value.trim();
+        const notes = document.getElementById("customerNotes").value.trim();
+        const curr = cart[0]?.currency || "SAR";
+        const lines = cart.map((i) => `- ${i.name} (${i.qty} × ${i.price}) = ${i.qty * i.price} ${curr}`);
+        return [
+          "طلب جديد - متجر الإطارات",
+          name ? `العميل: ${name}` : "",
+          phone ? `الجوال: ${phone}` : "",
+          "المنتجات:",
+          ...lines,
+          `الإجمالي: ${getCartTotal().toLocaleString()} ${curr}`,
+          notes ? `ملاحظات: ${notes}` : ""
+        ].filter(Boolean).join("\n");
+      }
+
+      async function loadProducts() {
+        const { data, error } = await supabase
+          .from("products")
+          .select("*")
+          .order("id", { ascending: false });
+
+        if (error) {
+          gridEl.innerHTML = `<div class="msg err">تعذر تحميل المنتجات: ${error.message}</div>`;
+          return;
+        }
+        allProducts = data || [];
+        renderProducts();
+      }
+
+      document.getElementById("openCartBtn").addEventListener("click", () => {
+        feedbackEl.innerHTML = "";
+        renderCartModal();
+        cartModalEl.classList.add("open");
+      });
+
+      document.getElementById("closeCartBtn").addEventListener("click", () => {
+        cartModalEl.classList.remove("open");
+      });
+
+      document.getElementById("whatsappBtn").addEventListener("click", () => {
+        if (!cart.length) return;
+        const text = encodeURIComponent(buildOrderSummaryText());
+        window.open(`https://wa.me/?text=${text}`, "_blank");
+      });
+
+      document.getElementById("orderForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!cart.length) {
+          feedbackEl.innerHTML = `<div class="msg err">أضف منتجاً واحداً على الأقل قبل إرسال الطلب.</div>`;
+          return;
+        }
+
+        const payload = {
+          customer_name: document.getElementById("customerName").value.trim(),
+          customer_phone: document.getElementById("customerPhone").value.trim(),
+          notes: document.getElementById("customerNotes").value.trim() || null,
+          total_amount: getCartTotal(),
+          items: cart
+        };
+
+        const submitBtn = document.getElementById("submitOrderBtn");
+        submitBtn.disabled = true;
+        feedbackEl.innerHTML = "";
+
+        const { error } = await supabase.from("orders").insert(payload);
+
+        submitBtn.disabled = false;
+        if (error) {
+          feedbackEl.innerHTML = `<div class="msg err">تعذر إرسال الطلب: ${error.message}</div>`;
+          return;
+        }
+
+        cart = [];
+        updateCartUI();
+        renderCartModal();
+        e.target.reset();
+        feedbackEl.innerHTML = `<div class="msg ok">تم إرسال طلبك بنجاح!</div>`;
+        loadProducts();
+      });
+
+      searchEl.addEventListener("input", renderProducts);
+      stockFilterEl.addEventListener("change", renderProducts);
+
+      loadProducts();
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+  </html>
+  
