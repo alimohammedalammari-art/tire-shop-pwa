@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة التحكم - متجر الإطارات</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f3f4f6; color: #111827; }
+    header {
+      background: #111827; color: #fff; padding: 14px 18px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 20;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; }
+    header a { color: #d1d5db; text-decoration: none; font-size: 0.9rem; }
+    .container { max-width: 1100px; margin: 18px auto; padding: 0 14px 50px; }
+    .box {
+      background: #fff; border-radius: 12px; padding: 16px;
+      margin-bottom: 18px; box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px; margin-bottom: 10px;
+    }
+    input, select, button {
+      padding: 10px 12px; border-radius: 8px; border: 1px solid #d1d5db;
+      font-size: 0.95rem; width: 100%;
+    }
+    input, select { background: #fff; }
+    button {
+      background: #111827; color: #fff; border: none;
+      font-weight: 600; cursor: pointer;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.danger { background: #dc2626; }
+    button.secondary { background: #e5e7eb; color: #111827; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+    th, td {
+      border-bottom: 1px solid #e5e7eb; padding: 8px;
+      text-align: right; vertical-align: middle;
+    }
+    .thumb { width: 56px; height: 42px; object-fit: cover; border-radius: 6px; background: #e5e7eb; }
+    .msg { padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 0.9rem; }
+    .msg.ok { background: #dcfce7; color: #166534; }
+    .msg.err { background: #fee2e2; color: #991b1b; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>لوحة تحكم متجر الإطارات</h1>
+    <a href="./index.html">العودة للمتجر</a>
+  </header>
+
+  <main class="container">
+    <section id="loginSection" class="box" style="max-width:420px; margin:30px auto;">
+      <h2 style="margin-top:0;">تسجيل دخول الإدارة</h2>
+      <form id="loginForm" style="display:flex; flex-direction:column; gap:10px;">
+        <input type="email" id="adminEmail" placeholder="البريد الإلكتروني للإدارة" required />
+        <input type="password" id="adminPassword" placeholder="كلمة المرور" required />
+        <button type="submit" id="loginBtn">دخول</button>
+      </form>
+      <div id="loginMsg"></div>
+    </section>
+
+    <section id="dashboardSection" class="hidden">
+      <div class="box" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div id="adminUserLabel" style="font-weight:600;"></div>
+        <button type="button" class="secondary" id="logoutBtn" style="width:auto;">تسجيل الخروج</button>
+      </div>
+
+      <div class="box">
+        <h2 style="margin-top:0;" id="formTitle">إضافة منتج جديد</h2>
+        <form id="productForm">
+          <input type="hidden" id="editProductId" />
+          <div class="row">
+            <input type="text" id="prodNameAr" placeholder="اسم المنتج (مثال: ميشلان 205/5
+              
